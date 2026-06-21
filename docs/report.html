@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search Typeahead System — Project Report</title>
+<style>
+  :root{
+    --ink:#2b2622; --muted:#6b6055; --paper:#ffffff; --cream:#faf6f0;
+    --terra:#c0512f; --terra-soft:#f6e3da; --sage:#6b8e6b; --gold:#c89b3c;
+    --line:#e7ddd1; --code-bg:#f5efe6;
+  }
+  *{box-sizing:border-box;}
+  html{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body{
+    font-family:"Georgia","Times New Roman",serif;
+    color:var(--ink); margin:0; font-size:11pt; line-height:1.5;
+    background:var(--paper);
+  }
+  .page{ padding:0 18mm; }
+  h1,h2,h3,h4{ font-family:"Helvetica Neue",Arial,sans-serif; color:var(--ink); line-height:1.2; }
+  h2{ font-size:16.5pt; margin:26px 0 4px; padding-bottom:6px; border-bottom:2px solid var(--terra); color:var(--terra); }
+  h2 .num{ color:var(--ink); font-weight:800; }
+  h3{ font-size:12.5pt; margin:18px 0 4px; color:#7a3a22; }
+  h4{ font-size:10.8pt; margin:12px 0 2px; color:var(--ink); }
+  p{ margin:6px 0; }
+  code{ font-family:"SF Mono","Consolas",monospace; background:var(--code-bg); padding:1px 5px; border-radius:4px; font-size:9.5pt; }
+  pre{ background:var(--code-bg); border:1px solid var(--line); border-left:3px solid var(--terra);
+       border-radius:6px; padding:10px 12px; font-family:"SF Mono","Consolas",monospace;
+       font-size:8.8pt; line-height:1.45; white-space:pre; color:#3a322b; overflow:hidden; }
+  pre code{ background:none; padding:0; font-size:8.8pt; }
+  .two pre{ font-size:8pt; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
+  table{ border-collapse:collapse; width:100%; margin:10px 0; font-size:9.4pt; }
+  th,td{ border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th{ background:var(--terra-soft); font-family:"Helvetica Neue",Arial,sans-serif; font-size:9pt;
+      color:#7a3a22; font-weight:700; }
+  tr:nth-child(even) td{ background:var(--cream); }
+  .mono{ font-family:"SF Mono","Consolas",monospace; font-size:8.8pt; }
+  .lead{ color:var(--muted); font-size:10.5pt; }
+  ul,ol{ margin:6px 0 6px 0; padding-left:20px; }
+  li{ margin:3px 0; }
+  .kpi-row{ display:flex; gap:10px; margin:12px 0; }
+  .kpi{ flex:1; background:var(--cream); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .kpi .v{ font-family:"SF Mono","Consolas",monospace; font-size:15pt; font-weight:700; color:var(--terra); }
+  .kpi .l{ font-family:"Helvetica Neue",Arial,sans-serif; font-size:8pt; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+  .note{ background:#fbf7ef; border:1px solid var(--line); border-left:3px solid var(--gold);
+         border-radius:6px; padding:8px 12px; font-size:9.6pt; margin:10px 0; }
+  .two{ display:flex; gap:16px; }
+  .two>div{ flex:1; min-width:0; }
+  .cover{ height:247mm; display:flex; flex-direction:column; justify-content:center; padding:0 18mm; }
+  .cover .eyebrow{ font-family:"Helvetica Neue",Arial,sans-serif; letter-spacing:4px; text-transform:uppercase;
+                   color:var(--terra); font-size:10pt; font-weight:700; }
+  .cover h1{ font-family:"Georgia",serif; font-size:40pt; margin:8px 0 2px; line-height:1.05; }
+  .cover .sub{ font-size:14pt; color:var(--muted); font-style:italic; margin-bottom:26px; }
+  .cover .meta{ font-family:"Helvetica Neue",Arial,sans-serif; font-size:10pt; color:var(--ink); line-height:1.9; }
+  .cover .meta b{ color:var(--terra); }
+  .rule{ height:3px; width:80px; background:var(--terra); margin:18px 0; }
+  .page-break{ page-break-before:always; }
+  .avoid-break{ page-break-inside:avoid; }
+  figure{ margin:14px 0; text-align:center; }
+  figcaption{ font-family:"Helvetica Neue",Arial,sans-serif; font-size:8.5pt; color:var(--muted); margin-top:6px; }
+  .shot{ width:78%; border:1px solid var(--line); border-radius:8px; }
+  @page{ size:A4; margin:14mm 0; }
+  .toc li{ font-family:"Helvetica Neue",Arial,sans-serif; font-size:10.5pt; margin:5px 0; }
+  .toc .n{ color:var(--terra); font-weight:700; display:inline-block; width:26px; }
+  svg{ max-width:100%; height:auto; }
+  small{ color:var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ===================== COVER ===================== -->
+<section class="cover">
+  <div class="eyebrow">High-Level Design &nbsp;·&nbsp; Project Report</div>
+  <h1>Search Typeahead<br>System</h1>
+  <div class="sub">Prefix suggestions, recency-aware trending, a consistent-hashed distributed cache, and batched writes.</div>
+  <div class="rule"></div>
+  <div class="meta">
+    <b>Stack</b> &nbsp; Python 3 · FastAPI · Redis ×3 (Docker) · SQLite · in-memory Trie · vanilla JS<br>
+    <b>Scale</b> &nbsp; 120,000 distinct queries · distributed Redis cache · runs locally<br>
+    <b>Grading scope</b> &nbsp; Basic suggestions · Trending ranking · Batch writes — all implemented &amp; verified<br>
+    <b>Verification</b> &nbsp; 47/47 automated tests pass · every endpoint exercised live
+  </div>
+  <div style="margin-top:40px; font-family:'Helvetica Neue',Arial,sans-serif; font-size:9pt; color:var(--muted);">
+    The report covers: &nbsp;1 Architecture &nbsp;·&nbsp; 2 Dataset &amp; loading &nbsp;·&nbsp; 3 API documentation &nbsp;·&nbsp; 4 Design choices &amp; trade-offs &nbsp;·&nbsp; 5 Performance report
+  </div>
+</section>
+
+<!-- ===================== TOC ===================== -->
+<section class="page page-break">
+  <h2><span class="num">Contents</span></h2>
+  <ol class="toc" style="list-style:none; padding-left:0;">
+    <li><span class="n">1</span> System Architecture &amp; Data Flow</li>
+    <li><span class="n">2</span> Dataset — Source &amp; Loading Instructions</li>
+    <li><span class="n">3</span> API Documentation</li>
+    <li><span class="n">4</span> Design Choices &amp; Trade-offs</li>
+    <li><span class="n">5</span> Performance Report</li>
+    <li><span class="n">6</span> How to Run &amp; Reproduce</li>
+  </ol>
+
+  <h3>Executive summary</h3>
+  <p>The system answers <i>“give me the most popular queries that start with what I’ve typed”</i> in
+  microseconds, while keeping writes cheap. It does this with four cooperating pieces:
+  a <b>Trie</b> with a cached top-<i>k</i> pool per node for fast prefix lookup, a
+  <b>distributed cache</b> of three <b>Redis</b> instances (one Docker container each) sharded by
+  <b>consistent hashing</b>, a
+  <b>recency-aware ranking</b> for trending searches, and a <b>batch writer</b> that buffers
+  search counts and flushes them in aggregated transactions (with an optional write-ahead log
+  for crash durability). The guiding principle: <b>make reads fast and writes cheap</b>.</p>
+  <div class="kpi-row">
+    <div class="kpi"><div class="v">~0.26ms</div><div class="l">/suggest p95 (incl. Redis GET)</div></div>
+    <div class="kpi"><div class="v">~99%</div><div class="l">cache hit rate</div></div>
+    <div class="kpi"><div class="v">~100×+</div><div class="l">batch write reduction</div></div>
+    <div class="kpi"><div class="v">~23%</div><div class="l">keys remapped on scale-up</div></div>
+  </div>
+
+  <h3>Requirement coverage</h3>
+  <p class="lead">Where each graded requirement is addressed and the code that implements it.</p>
+  <table>
+    <tr><th style="width:42%">Requirement (marks)</th><th style="width:26%">In this report</th><th>Implementation</th></tr>
+    <tr><td>Ingest + suggest API + search API + count updates + distributed cache with consistent hashing <b>(60)</b></td>
+        <td>§1, §2, §3, §4.1–4.3, §5.2 / §5.4</td>
+        <td class="mono">trie.py · cache.py · consistent_hash.py · store.py · service.py</td></tr>
+    <tr><td>Trending / recency-aware ranking <b>(20)</b></td>
+        <td>§1.2, §4.4, §5.6</td>
+        <td class="mono">ranking.py (exponential time-decay)</td></tr>
+    <tr><td>Batch writes — buffering, write reduction &amp; crash-failure discussion <b>(20)</b></td>
+        <td>§1.2, §4.5, §5.3, §5.5</td>
+        <td class="mono">batch_writer.py (buffer + WAL)</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 1. ARCHITECTURE ===================== -->
+<section class="page page-break">
+  <h2><span class="num">1.</span> System Architecture &amp; Data Flow</h2>
+  <p class="lead">One FastAPI process exposes the HTTP surface and orchestrates two paths: a
+  <b>read path</b> (cache-aside over the consistent-hash cache, falling back to the in-memory trie)
+  and a <b>write path</b> (batched, buffered search-count updates). SQLite is the durable source of truth.</p>
+
+  <figure class="avoid-break">
+  <svg viewBox="0 0 760 460" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0,1.2 L9,5 L0,8.8 z" fill="#8a7d6e"/>
+      </marker>
+      <marker id="ahT" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M0,1.2 L9,5 L0,8.8 z" fill="#c0512f"/>
+      </marker>
+    </defs>
+    <style>
+      .lbl{ font-size:11px; fill:#2b2622; font-weight:600; }
+      .sub{ font-size:8px; fill:#6b6055; }
+      .tag{ font-size:8px; font-weight:700; letter-spacing:.2px; }
+      .edge{ stroke:#8a7d6e; stroke-width:1.4; fill:none; }
+      .edgeT{ stroke:#c0512f; stroke-width:1.7; fill:none; }
+      .edgeD{ stroke:#9a8d7e; stroke-width:1.3; fill:none; stroke-dasharray:4 3; }
+      .elbl{ font-size:7.8px; fill:#6b6055; }
+      .elblT{ font-size:8px; fill:#c0512f; font-weight:700; }
+    </style>
+
+    <!-- UI -->
+    <rect x="238" y="14" width="284" height="40" rx="9" fill="#fbeee6" stroke="#c0512f" stroke-width="1.4"/>
+    <text x="380" y="32" text-anchor="middle" class="lbl">Browser UI</text>
+    <text x="380" y="46" text-anchor="middle" class="sub">debounced search · suggestion dropdown · trending</text>
+
+    <!-- API -->
+    <rect x="80" y="78" width="600" height="44" rx="9" fill="#ffffff" stroke="#c0512f" stroke-width="1.4"/>
+    <text x="380" y="96" text-anchor="middle" class="lbl" font-size="12">FastAPI Application</text>
+    <text x="380" y="110" text-anchor="middle" class="sub">/suggest &nbsp;·&nbsp; /search &nbsp;·&nbsp; /trending &nbsp;·&nbsp; /cache/debug &nbsp;·&nbsp; /stats</text>
+
+    <!-- READ container -->
+    <rect x="40" y="150" width="300" height="132" rx="12" fill="#fdf6f1" stroke="#eccdbb" stroke-width="1.2"/>
+    <text x="52" y="167" class="tag" fill="#c0512f">READ PATH · DISTRIBUTED CACHE · 3× Redis (Docker)</text>
+    <rect x="50" y="174" width="280" height="30" rx="7" fill="#fbeee6" stroke="#c0512f" stroke-width="1.2"/>
+    <text x="190" y="193" text-anchor="middle" class="lbl" font-size="10">Consistent-hash ring · 150 vnodes / node</text>
+    <rect x="50"  y="220" width="84" height="46" rx="7" fill="#fff" stroke="#c79a7d" stroke-width="1.2"/>
+    <text x="92"  y="239" text-anchor="middle" class="lbl" font-size="10">redis-0</text>
+    <text x="92"  y="252" text-anchor="middle" class="sub">:6379 · TTL+LRU</text>
+    <rect x="144" y="220" width="84" height="46" rx="7" fill="#fff" stroke="#c79a7d" stroke-width="1.2"/>
+    <text x="186" y="239" text-anchor="middle" class="lbl" font-size="10">redis-1</text>
+    <text x="186" y="252" text-anchor="middle" class="sub">:6380 · TTL+LRU</text>
+    <rect x="238" y="220" width="84" height="46" rx="7" fill="#fff" stroke="#c79a7d" stroke-width="1.2"/>
+    <text x="280" y="239" text-anchor="middle" class="lbl" font-size="10">redis-2</text>
+    <text x="280" y="252" text-anchor="middle" class="sub">:6381 · TTL+LRU</text>
+
+    <!-- WRITE container -->
+    <rect x="420" y="150" width="300" height="132" rx="12" fill="#fbf7ee" stroke="#e8d6ab" stroke-width="1.2"/>
+    <text x="432" y="167" class="tag" fill="#8a6d1e">WRITE PATH · BATCH WRITER</text>
+    <rect x="430" y="174" width="280" height="30" rx="7" fill="#f6efe2" stroke="#c89b3c" stroke-width="1.2"/>
+    <text x="570" y="193" text-anchor="middle" class="lbl" font-size="10">Buffer · aggregate · flush 200 / 2 s</text>
+    <rect x="430" y="220" width="132" height="46" rx="7" fill="#fff" stroke="#c89b3c" stroke-width="1.2"/>
+    <text x="496" y="240" text-anchor="middle" class="lbl" font-size="10">Write-Ahead Log</text>
+    <text x="496" y="253" text-anchor="middle" class="sub">append + fsync</text>
+    <rect x="576" y="220" width="132" height="46" rx="7" fill="#eef0e7" stroke="#6b8e6b" stroke-width="1.2"/>
+    <text x="642" y="240" text-anchor="middle" class="lbl" font-size="10">Recency Records</text>
+    <text x="642" y="253" text-anchor="middle" class="sub">time-decayed hits</text>
+
+    <!-- TRIE -->
+    <rect x="40" y="312" width="300" height="46" rx="9" fill="#eef0e7" stroke="#6b8e6b" stroke-width="1.3"/>
+    <text x="190" y="332" text-anchor="middle" class="lbl">In-memory Trie</text>
+    <text x="190" y="346" text-anchor="middle" class="sub">prefix tree · top-k pool / node (C = 50)</text>
+
+    <!-- SQLITE -->
+    <rect x="214" y="392" width="332" height="52" rx="10" fill="#2b2622"/>
+    <text x="380" y="414" text-anchor="middle" class="lbl" style="fill:#ffffff" font-size="12">SQLite — durable source of truth</text>
+    <text x="380" y="430" text-anchor="middle" class="sub" style="fill:#e7ddd1">query → count · index rebuilt at startup</text>
+
+    <!-- ============ EDGES ============ -->
+    <!-- UI -> API -->
+    <path class="edgeT" d="M380,54 L380,76" marker-end="url(#ahT)"/>
+    <!-- API -> read -->
+    <path class="edge" d="M190,122 L190,148" marker-end="url(#ah)"/>
+    <text x="196" y="139" class="elbl">route by prefix</text>
+    <!-- API -> write -->
+    <path class="edge" d="M570,122 L570,148" marker-end="url(#ah)"/>
+    <text x="576" y="139" class="elbl">submit (async)</text>
+    <!-- ring -> nodes -->
+    <path class="edge" d="M92,206 L92,219" marker-end="url(#ah)"/>
+    <path class="edge" d="M186,206 L186,219" marker-end="url(#ah)"/>
+    <path class="edge" d="M280,206 L280,219" marker-end="url(#ah)"/>
+    <!-- cache cluster <-> trie -->
+    <path class="edge" d="M190,282 L190,311" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <text x="198" y="301" class="elbl">miss → compute · then store (TTL)</text>
+    <!-- buffer -> WAL / recency -->
+    <path class="edge" d="M496,206 L496,219" marker-end="url(#ah)"/>
+    <path class="edge" d="M642,206 L642,219" marker-end="url(#ah)"/>
+    <!-- flush buffer -> SQLite -->
+    <path class="edgeT" d="M496,266 C496,330 470,360 448,390" marker-end="url(#ahT)"/>
+    <text x="454" y="340" class="elblT">flush · 1 txn</text>
+    <!-- refresh: writer -> trie (dashed) -->
+    <path class="edgeD" d="M420,258 C362,272 352,302 342,326" marker-end="url(#ah)"/>
+    <text x="381" y="245" text-anchor="middle" class="elbl">refresh +</text>
+    <text x="381" y="255" text-anchor="middle" class="elbl">invalidate cache</text>
+    <!-- load at startup: SQLite -> trie (dashed) -->
+    <path class="edgeD" d="M300,392 C242,380 228,366 208,358" marker-end="url(#ah)"/>
+    <text x="138" y="375" class="elbl">load at startup</text>
+  </svg>
+  <figcaption>Figure 1 — End-to-end architecture. The three cache nodes are real Redis instances (one Docker container each, ports 6379–6381); SQLite remains the persistent store. Solid grey = request flow; terracotta = the batched flush; dashed = background work (index refresh after a flush, and the one-time load at startup).</figcaption>
+  </figure>
+
+  <h3>1.1 &nbsp;The read path — <code>GET /suggest</code> (cache-aside)</h3>
+  <ol>
+    <li><b>Normalize</b> the prefix (lowercase + trim) so <code>"IPhone "</code> and <code>"iphone"</code> match.</li>
+    <li><b>Route</b> the prefix on the consistent-hash ring to find its owning cache node.</li>
+    <li><b>Cache hit</b> → return the cached suggestions (microseconds, no DB, no compute).</li>
+    <li><b>Cache miss</b> → compute the top-<i>k</i> from the in-memory <b>trie</b>, <span class="mono">SET</span> the
+        result in the owning <b>Redis</b> node with a <b>TTL</b>, and return it.</li>
+  </ol>
+  <p>The SQLite store is <b>never touched on the hot read path</b> after startup: a hit is one
+  <b>Redis <span class="mono">GET</span></b>, a miss is computed from the in-memory trie. SQLite is read only once, to
+  build the index at boot — the persistent layer is untouched by reads.</p>
+
+  <h3>1.2 &nbsp;The write path — <code>POST /search</code> (batched)</h3>
+  <ol>
+    <li>Return <code>{"message":"Searched"}</code> <b>immediately</b> — the user never waits on a DB write.</li>
+    <li>The query is appended to an in-memory <b>batch buffer</b> (and, if enabled, to the WAL first).</li>
+    <li>A background writer flushes when the buffer reaches a <b>size threshold (200)</b> <i>or</i> a
+        <b>time interval (2&nbsp;s)</b> — aggregating repeats — into SQLite in <b>one transaction</b>, then
+        refreshes the trie + recency records and <b>invalidates</b> the affected prefixes in the cache.</li>
+  </ol>
+
+  <h3>1.3 &nbsp;Components at a glance</h3>
+  <table>
+    <tr><th>Component</th><th>File</th><th>Responsibility</th></tr>
+    <tr><td>Primary store</td><td class="mono">store.py</td><td>Durable source of truth: <span class="mono">query → count</span> in SQLite (point upsert + prefix range scan).</td></tr>
+    <tr><td>In-memory index</td><td class="mono">trie.py</td><td>Prefix tree; each node caches a top-C pool so a lookup needs no subtree scan.</td></tr>
+    <tr><td>Recency model</td><td class="mono">ranking.py</td><td>Exponentially time-decayed recent-hit score for trending.</td></tr>
+    <tr><td>Distributed cache</td><td class="mono">cache.py</td><td>Three <b>Redis</b> instances (one Docker container each); native TTL + <span class="mono">allkeys-lru</span>; per-node hit/miss stats.</td></tr>
+    <tr><td>Hash ring</td><td class="mono">consistent_hash.py</td><td>Maps a prefix → its owning Redis node with 150 virtual nodes.</td></tr>
+    <tr><td>Batch writer</td><td class="mono">batch_writer.py</td><td>Buffer + aggregate + flush search counts; optional WAL for crash recovery.</td></tr>
+    <tr><td>Orchestration</td><td class="mono">service.py</td><td>Wires the cache-aside read path and the batched write path together.</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 2. DATASET ===================== -->
+<section class="page page-break">
+  <h2><span class="num">2.</span> Dataset — Source &amp; Loading Instructions</h2>
+
+  <h3>2.1 &nbsp;Source</h3>
+  <p>The assignment permits any <span class="mono">(query, count)</span> dataset. To keep the repository
+  self-contained and fully reproducible, the dataset is <b>synthetically generated</b> by
+  <code>data/generate_dataset.py</code> (deterministic for a given <code>--seed</code>). It is designed to
+  look like real search traffic:</p>
+  <ul>
+    <li><b>Size:</b> 120,000 distinct queries (assignment minimum is 100,000).</li>
+    <li><b>Shared prefixes:</b> queries are built from ~90 head terms × models × tail modifiers
+        (e.g. <span class="mono">iphone</span>, <span class="mono">iphone 15 price</span>,
+        <span class="mono">iphone air mini</span>) so the trie and prefix matching are genuinely exercised.</li>
+    <li><b>Heavy-tailed counts:</b> <span class="mono">count = ⌊1,000,000 × U⁶⌋ + noise</span> — a few very
+        popular queries and a long tail of rare ones, i.e. a Zipf-like distribution.</li>
+    <li><b>Format:</b> a two-column CSV with a header: <span class="mono">query,count</span>.</li>
+  </ul>
+
+  <h3>2.2 &nbsp;Loading instructions</h3>
+  <p>Three commands take you from an empty checkout to a running, populated system:</p>
+<pre><code># 1. install dependencies (FastAPI, uvicorn, redis client)
+make setup
+
+# 2. start the distributed cache: 3 Redis containers on ports 6379/6380/6381
+make redis-up         # docker compose up -d        (requires Docker)
+
+# 3. generate the dataset (seed 42 -> identical 120k rows) and load it
+make dataset          # writes data/dataset.csv  (120,000 rows + header)
+make ingest           # loads it into data/typeahead.db (SQLite)
+
+# 4. run the API + UI
+make run               # http://127.0.0.1:8000</code></pre>
+
+  <div class="note"><b>Important for evaluation:</b> (1) <b>Docker is required</b> for the cache —
+  <code>make redis-up</code> starts the three Redis nodes the app shards across; the app fails fast with a
+  clear message if they aren't up. (2) <code>data/dataset.csv</code> and <code>*.db</code> are git-ignored
+  (reproducible build artifacts), so after a fresh <code>git clone</code> run
+  <code>make dataset &amp;&amp; make ingest</code> before <code>make run</code>. The dataset is deterministic
+  (seed 42), so the regenerated CSV is byte-for-byte identical to the one used here.</div>
+
+  <h3>2.3 &nbsp;How loading works</h3>
+  <p><code>app/ingest.py</code> streams the CSV in 5,000-row chunks, normalizes each query (lowercase + trim),
+  and bulk-upserts into SQLite using <span class="mono">INSERT … ON CONFLICT(query) DO UPDATE SET
+  count = count + excluded.count</span>. At server startup, <code>service.load_index()</code> reads every row
+  once and rebuilds the in-memory trie and recency records — after that, suggestion reads never touch the disk.</p>
+
+  <h4>Bringing your own dataset</h4>
+  <p>Drop any CSV with <span class="mono">query,count</span> columns at <code>data/dataset.csv</code> and run
+  <code>make ingest</code>. No code changes are required.</p>
+</section>
+
+<!-- ===================== 3. API ===================== -->
+<section class="page page-break">
+  <h2><span class="num">3.</span> API Documentation</h2>
+  <p class="lead">Base URL <span class="mono">http://127.0.0.1:8000</span>. All responses are JSON.
+  The first three endpoints are the graded surface; the rest are observability / demo controls.</p>
+
+  <table>
+    <tr><th style="width:30%">Endpoint</th><th>Purpose</th></tr>
+    <tr><td class="mono">GET /suggest?q=&lt;prefix&gt;<br>&amp;mode=basic|trending</td>
+        <td>Up to 10 prefix matches. <code>basic</code> ranks by all-time count; <code>trending</code> re-ranks the same matches by recency-aware score.</td></tr>
+    <tr><td class="mono">POST /search<br>{"query":"..."}</td>
+        <td>Record a search. Returns immediately; the count is buffered and flushed in a batch.</td></tr>
+    <tr><td class="mono">GET /trending?k=10</td>
+        <td>Globally hottest queries by current (decayed) recent activity.</td></tr>
+    <tr><td class="mono">GET /cache/debug?prefix=&lt;p&gt;<br>&amp;mode=...</td>
+        <td>Which cache node owns a prefix, and whether it is currently cached (hit/miss).</td></tr>
+    <tr><td class="mono">GET /stats</td>
+        <td>Cache hit rate (per-node + overall), DB reads/writes, batch metrics, suggest latency percentiles.</td></tr>
+    <tr><td class="mono">POST /admin/flush</td>
+        <td>Force an immediate batch flush (used by demos).</td></tr>
+    <tr><td class="mono">POST /admin/cache/{node}<br>DELETE /admin/cache/{node}</td>
+        <td>Add / remove a cache node at runtime — demonstrates consistent-hash remapping.</td></tr>
+    <tr><td class="mono">GET /</td><td>The search UI (static HTML/CSS/JS).</td></tr>
+  </table>
+
+  <h3>3.1 &nbsp;<code>GET /suggest</code> — examples</h3>
+  <div class="two avoid-break">
+    <div>
+      <h4>Basic (by all-time count)</h4>
+<pre><code>GET /suggest?q=iph&amp;mode=basic
+
+{
+  "prefix": "iph",
+  "mode": "basic",
+  "suggestions": [
+    {"query":"iphone",
+     "count":1000388},
+    {"query":"iphone air price",
+     "count":974815}
+    // … up to 10, by count
+  ],
+  "source": "store"   // "cache" on hit
+}</code></pre>
+    </div>
+    <div>
+      <h4>Trending (recency-aware)</h4>
+<pre><code>GET /suggest?q=pyth&amp;mode=trending
+
+{
+  "prefix": "pyth",
+  "mode": "trending",
+  "suggestions": [
+    {"query":"python 14",
+     "count":822151,
+     "score":55.91},   // burst → rank 0
+    {"query":"python 14 ultra",
+     "count":999351,
+     "score":5.99}
+    // re-ranked by recency
+  ]
+}</code></pre>
+    </div>
+  </div>
+
+  <h3>3.2 &nbsp;<code>POST /search</code> &amp; <code>GET /cache/debug</code></h3>
+  <div class="two avoid-break">
+    <div>
+<pre><code>POST /search
+Content-Type: application/json
+{"query": "iphone 15 pro"}
+
+→ {"message": "Searched"}
+// returns at once; the count is
+// buffered and flushed in a batch</code></pre>
+    </div>
+    <div>
+<pre><code>GET /cache/debug?prefix=iph
+
+{
+  "prefix": "iph",
+  "owner_node": "cache-0",
+  "result": "hit",
+  "ring_vnodes_per_node": 150
+}</code></pre>
+    </div>
+  </div>
+
+  <h4>Edge-case behaviour (<code>/suggest</code>)</h4>
+  <table>
+    <tr><th>Input</th><th>Behaviour</th></tr>
+    <tr><td class="mono">q=""  (or missing)</td><td>returns <span class="mono">[]</span> (the UI shows trending instead)</td></tr>
+    <tr><td class="mono">"IPhone"</td><td>normalized to lowercase → matches <span class="mono">iphone</span></td></tr>
+    <tr><td class="mono">"  iph  "</td><td>leading/trailing spaces trimmed</td></tr>
+    <tr><td class="mono">"zzzzz"</td><td>no matches → <span class="mono">[]</span> (not an error)</td></tr>
+    <tr><td class="mono">&gt; 10 matches</td><td>capped at 10, ordered by rank</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 4. DESIGN CHOICES ===================== -->
+<section class="page page-break">
+  <h2><span class="num">4.</span> Design Choices &amp; Trade-offs</h2>
+  <p class="lead">Every choice below is deliberate. The recurring theme is the same engineering dial:
+  trade a little freshness or memory for large gains in read latency and write throughput.</p>
+
+  <h3>4.1 &nbsp;Trie with a top-k pool per node</h3>
+  <p>A naïve prefix search still has to scan every descendant to find the most popular completions. Instead,
+  <b>each trie node caches a small candidate pool</b> — the top-C (=50) descendant queries by all-time count.
+  Serving a prefix becomes “read this node’s pool, return the best <i>k</i>”.</p>
+  <ul>
+    <li><b>Why correct:</b> counts only ever increase, and every count change re-evaluates the query against the
+    pool on each node along its path, so the pool stays current. Basic results are <b>exact</b> because the pool
+    always holds the C highest counts and C ≥ k.</li>
+    <li><b>Cost:</b> lookup is <span class="mono">O(len(prefix))</span>; an update is <span class="mono">O(len(query) × C)</span>.</li>
+    <li><b>Trade-off:</b> trending re-ranks only a prefix’s top-C-by-count pool, so a brand-new query under a very
+    broad prefix may not be in it. The global <code>/trending</code> endpoint covers spikes regardless of prefix.</li>
+  </ul>
+
+  <h3>4.2 &nbsp;Cache-aside + route by prefix, not full key</h3>
+  <p>We use <b>cache-aside (lazy loading)</b>: a read checks Redis, and a miss recomputes from the trie and
+  populates Redis with a <span class="mono">SET … PX</span>. It is the simplest, most battle-tested pattern and
+  <b>degrades gracefully</b> — if a Redis node is down we just recompute (the persistent SQLite layer is the
+  source of truth). The cache key is <span class="mono">"{mode}:{prefix}"</span> but routing uses only the
+  <b>prefix</b>, so the basic and trending variants of a prefix live on the <b>same Redis node</b> — making
+  <code>/cache/debug</code> report one consistent owner. Staleness is bounded by a <b>native Redis TTL on every
+  key</b> plus <b>explicit <span class="mono">DEL</span> invalidation</b> when a count changes.</p>
+
+  <h3>4.3 &nbsp;Consistent hashing (vs <code>hash % N</code>)</h3>
+  <p>With modulo hashing, growing from N to N+1 nodes remaps <b>~75%</b> of keys — a near-total cache wipe on
+  every scaling event. On a ring (MD5 → 32-bit space, first node clockwise owns the key), adding a node only
+  steals keys from one arc, so only <b>~1/(N+1)</b> of keys move. <b>150 virtual nodes</b> per physical node keep
+  the load imbalance to roughly ±10% (research suggests 100–200 replicas). Lookup is
+  <span class="mono">O(log V)</span> via binary search over the sorted ring — and it is exactly this ring that
+  decides which of the three <b>Redis</b> nodes owns a given prefix.</p>
+
+  <h3>4.4 &nbsp;Recency-aware trending</h3>
+  <p>Score combines history and recency:</p>
+<pre><code>score = BASE_WEIGHT · log10(1 + count)  +  RECENCY_WEIGHT · decayed_recent_hits
+recent_hits ← recent_hits · 0.5^(elapsed / H) + new_hits      (half-life H = 1 hour)</code></pre>
+  <ul>
+    <li><b>log10(count)</b> compresses the huge count range (1…10⁶) so the recency term is on a comparable scale
+    and can actually move rankings.</li>
+    <li><b>Exponential decay</b> means a spike that goes quiet fades to ≈0 within a few half-lives — so a short-lived
+    viral query rises, then settles back, and can <b>never be permanently over-ranked</b>.</li>
+    <li><b>Cache freshness on rank change:</b> TTL (every key expires, default 30 s) plus explicit invalidation of all
+    prefixes of a changed query keep trending results from going stale.</li>
+  </ul>
+
+  <h3>4.5 &nbsp;Batch writes + the durability dial</h3>
+  <p>Search submissions are <b>buffered and aggregated</b> (a <span class="mono">defaultdict</span>), then flushed on
+  size (200) <i>or</i> interval (2 s) as <b>one SQLite transaction</b>. 50 searches of “iphone” in a window become a
+  single <span class="mono">+50</span> row update, not 50 writes. The explicit trade-off the rubric asks about:</p>
+  <table>
+    <tr><th>Mode</th><th>Durability</th><th>Cost</th></tr>
+    <tr><td><b>WAL off</b></td><td>a crash loses the un-flushed window</td><td>fastest — pure in-memory buffer</td></tr>
+    <tr><td><b>WAL on</b> (default)</td><td>near-zero loss — every submission is appended + fsync’d before counting, and replayed on restart</td><td>one sequential disk append per search</td></tr>
+  </table>
+  <p>This is the classic <b>durability-vs-throughput</b> dial. Search counts are statistical, not transactional, so
+  losing a second or two of increments is usually acceptable — hence a small default interval, with the WAL
+  available when stronger durability is wanted.</p>
+
+  <h3>4.6 &nbsp;SQLite as the source of truth</h3>
+  <p>Zero-setup, a single file, and real SQL (so we can count actual DB reads/writes for the performance report).
+  The access pattern — point upserts + a prefix range scan — maps cleanly onto any production KV/SQL store; the trie
+  and records are simply rebuilt from it at startup.</p>
+
+  <h3>4.7 &nbsp;What would change to scale beyond one laptop</h3>
+  <table>
+    <tr><th>Today (single process)</th><th>At cluster scale</th></tr>
+    <tr><td>Three Redis nodes (Docker, one host)</td><td>A managed <b>Redis Cluster</b> or more shards across hosts — the consistent-hashing client code is identical; only the node URLs change.</td></tr>
+    <tr><td>SQLite source of truth</td><td>Sharded SQL or a KV store (<b>DynamoDB / Cassandra</b>).</td></tr>
+    <tr><td>In-memory buffer + WAL</td><td><b>Kafka</b> partitioned log — a durable, replayable WAL at cluster scale (offsets = flush position).</td></tr>
+    <tr><td>Single in-memory trie</td><td>Trie sharded by prefix range behind a coordinator, rebuilt from the log.</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 5. PERFORMANCE ===================== -->
+<section class="page page-break">
+  <h2><span class="num">5.</span> Performance Report</h2>
+  <p class="lead">Measured locally on Apple Silicon, Python 3.14, a single uvicorn worker, against the full
+  120,000-query dataset. Reproduce with <code>make bench</code>, <code>make demo-hash</code>, and
+  <code>make demo-crash</code>.</p>
+
+  <h3>5.1 &nbsp;Suggestion latency</h3>
+  <p>Server-side compute time for <code>GET /suggest</code> (from the in-process latency meter), over ~3,000
+  requests — this now <b>includes the Redis round-trip</b> on a cache hit:</p>
+  <table>
+    <tr><th>p50</th><th>p95</th><th>p99</th><th>avg</th><th>max</th></tr>
+    <tr><td class="mono">0.165 ms</td><td class="mono">0.257 ms</td><td class="mono">0.518 ms</td><td class="mono">0.198 ms</td><td class="mono">7.97 ms</td></tr>
+  </table>
+  <div class="note">On a hit the hot path is a single <b>Redis <span class="mono">GET</span></b> over a localhost
+  socket; on a miss it is an in-memory trie lookup — <b>never a disk read</b>. The ~0.2 ms above is dominated by
+  that one Redis round-trip (the cost of a genuinely distributed cache versus an in-process map). A concurrent
+  client benchmark reports ~11–17 ms wall-clock p50/p95, but that is dominated by the Python client threadpool +
+  GIL + HTTP overhead, <b>not</b> server work. We report both honestly rather than quoting only the flattering number.</div>
+
+  <h3>5.2 &nbsp;Cache effectiveness</h3>
+  <p>Hot-prefix mix (80% of requests reuse a small hot set), ~3,000 requests:</p>
+  <div class="two">
+    <div>
+      <table>
+        <tr><th>Metric</th><th>Result</th></tr>
+        <tr><td>Overall cache hit rate</td><td class="mono">~98.6%</td></tr>
+        <tr><td>DB reads while serving suggestions</td><td class="mono">0</td></tr>
+        <tr><td>DB reads (lifetime)</td><td class="mono">1 (startup load)</td></tr>
+      </table>
+    </div>
+    <div>
+<pre><code>cache-0 (:6379): hits=1806 miss=22 hit=0.988
+cache-1 (:6380): hits=772  miss=12 hit=0.985
+cache-2 (:6381): hits=400  miss=8  hit=0.980
+(consistent hashing spreads keys
+ across the three Redis nodes)</code></pre>
+    </div>
+  </div>
+
+  <h3>5.3 &nbsp;Batch write reduction</h3>
+  <table>
+    <tr><th>Submissions accepted</th><th>Actual DB row writes</th><th>Write reduction</th></tr>
+    <tr><td class="mono">1,005</td><td class="mono">6</td><td class="mono">~167× fewer writes</td></tr>
+  </table>
+  <p>The ratio scales with traffic skew — the more repeated queries within a flush window, the fewer row writes.
+  Under load, ~100×+ reduction is typical.</p>
+
+  <h3>5.4 &nbsp;Consistent hashing — distribution &amp; remap</h3>
+  <p>100,000 prefix keys across 3 nodes (150 virtual nodes each), then add a 4th node:</p>
+<pre><code>Key distribution:   cache-0: 37,284 (+11.9%)   cache-1: 31,447 (-5.7%)   cache-2: 31,269 (-6.2%)
+
+Add a 4th node — keys remapped:
+   consistent hashing : 22.61%   (ideal ~ 1/4 = 25%)
+   naive  hash % N     : 74.99%   (why modulo hashing is unusable for caches)
+   keys churned between existing nodes: 0   (only keys moving TO the new node)</code></pre>
+  <p>Consistent hashing preserves <b>~3× more</b> of the warm cache during a scaling event than modulo hashing.</p>
+
+  <h3>5.5 &nbsp;Batch-write durability (crash trade-off)</h3>
+  <p><code>scripts/crash_demo.py</code> launches a real server, buffers 25 un-flushed searches, then
+  <span class="mono">kill -9</span>s the process <b>before</b> a flush and restarts — for both WAL settings:</p>
+  <table>
+    <tr><th>Setting</th><th>Expected</th><th>Recovered</th><th>Result</th></tr>
+    <tr><td><b>WAL OFF</b></td><td class="mono">26</td><td class="mono">1</td><td>LOST 25 (in-memory buffer gone on crash)</td></tr>
+    <tr><td><b>WAL ON</b></td><td class="mono">26</td><td class="mono">26</td><td>recovered — replayed from the write-ahead log</td></tr>
+  </table>
+
+  <h3>5.6 &nbsp;UI debounce &amp; test coverage</h3>
+  <p>The UI’s 140 ms debounce collapses a burst of keystrokes into a single request — typing
+  “machine learning” (16 keystrokes) fires just <b>1</b> <code>/suggest</code> call. The system ships with
+  <b>47 automated tests</b> (<code>make test</code>, all passing): prefix matching &amp; ordering, every edge
+  case, cache hit/miss/TTL/LRU, consistent-hash distribution &amp; minimal remap, recency-decay math,
+  batch aggregation/flush/WAL recovery, the new-query insert path, index↔DB consistency, and concurrency
+  (no lost updates under 16 parallel writers).</p>
+</section>
+
+<!-- ===================== 6. RUN ===================== -->
+<section class="page page-break">
+  <h2><span class="num">6.</span> How to Run &amp; Reproduce</h2>
+  <figure>
+    <img class="shot" src="__SHOT__" alt="Search Typeahead UI">
+    <figcaption>Figure 2 — The search UI (live trending panel, ranked by recency).</figcaption>
+  </figure>
+<pre><code>make setup                                   # install dependencies
+make redis-up                                # start 3 Redis cache nodes (Docker)
+make dataset && make ingest                  # generate + load the 120k dataset
+make run                                      # serve API + UI at http://127.0.0.1:8000
+
+# reproduce every number in §5
+make test          # 47 automated tests (use fakeredis — no Docker needed)
+make bench         # §5.1–5.3  latency / cache / batch   (server must be running)
+make demo-hash     # §5.4  consistent-hashing distribution + remap
+make demo-crash    # §5.5  batch-write durability (WAL off loses, WAL on recovers)
+curl -s localhost:8000/stats | python3 -m json.tool   # live metrics</code></pre>
+  <p style="margin-top:18px; color:var(--muted); font-size:9pt; font-family:'Helvetica Neue',Arial,sans-serif;">
+  Full design rationale and viva notes live in <code>docs/ARCHITECTURE.md</code>; the raw measured numbers in
+  <code>docs/PERFORMANCE.md</code>; the complete assignment coverage map in <code>docs/ASSIGNMENT.md</code>.</p>
+</section>
+
+</body>
+</html>

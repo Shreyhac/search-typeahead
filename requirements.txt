@@ -1,0 +1,9 @@
+# Runtime
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+redis>=5.0.0            # client for the distributed Redis cache (docker-compose.yml)
+
+# Testing
+pytest==8.3.4
+httpx==0.28.1
+fakeredis>=2.20.0      # in-process Redis fake so `make test` needs no running server

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Search Typeahead</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <main class="app">
+    <header class="hero">
+      <div class="eyebrow">search · as you type</div>
+      <h1>Search Typeahead</h1>
+      <p class="tagline"><em>popular queries, the moment you start typing.</em></p>
+    </header>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="segmented" role="tablist" aria-label="Ranking mode">
+          <button id="modeBasic" class="seg active" role="tab" aria-selected="true">
+            Popular <small>all-time</small>
+          </button>
+          <button id="modeTrending" class="seg" role="tab" aria-selected="false">
+            Trending <small>recency-aware</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <div class="search-box" id="searchBox">
+          <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <input
+            id="searchInput"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Try “iph”, “java”, “docker”…"
+            aria-label="Search"
+            aria-autocomplete="list"
+            aria-controls="suggestions"
+          />
+          <span id="spinner" class="spinner" hidden></span>
+          <button id="clearBtn" class="clear-btn" hidden aria-label="Clear">✕</button>
+          <button id="searchBtn" class="search-btn">Search</button>
+          <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+        </div>
+        <div id="hint" class="hint">↑ ↓ to navigate · enter to search · esc to close</div>
+      </div>
+
+      <div id="resultBox" class="result-box" hidden>
+        <span class="result-icon">✓</span>
+        <div>
+          <strong id="resultMsg"></strong>
+          <span class="result-sub" id="resultSub"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="trending-panel">
+      <div class="trending-head">
+        <h2>Trending now</h2>
+        <span class="live-dot" title="updates live">live</span>
+      </div>
+      <ol id="trendingList" class="trending-list">
+        <li class="empty">Nothing trending yet — search a few things to fill this in.</li>
+      </ol>
+    </section>
+
+    <footer class="metrics" id="metricsBar">
+      <div class="metric"><span class="m-val" id="mHit">—</span><span class="m-label">cache hit rate</span></div>
+      <div class="metric"><span class="m-val" id="mLat">—</span><span class="m-label">p95 suggest</span></div>
+      <div class="metric"><span class="m-val" id="mReduction">—</span><span class="m-label">write reduction</span></div>
+      <div class="metric"><span class="m-val" id="mQueries">—</span><span class="m-label">indexed queries</span></div>
+    </footer>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

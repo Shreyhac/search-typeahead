@@ -1,0 +1,44 @@
+# The distributed cache layer: THREE independent Redis instances, each running in
+# its own container on its own host port. Each Redis is one *logical cache node*;
+# the application shards prefix keys across the three with consistent hashing
+# (app/consistent_hash.py). The persistent store stays SQLite (unchanged).
+#
+#   redis-0  ->  localhost:6379      cache-0
+#   redis-1  ->  localhost:6380      cache-1
+#   redis-2  ->  localhost:6381      cache-2
+#
+# Each node bounds its memory and evicts least-recently-used keys (allkeys-lru),
+# and the app sets a TTL on every cached suggestion. Start with:  make redis-up
+services:
+  redis-0:
+    image: redis:7-alpine
+    container_name: typeahead-redis-0
+    ports: ["6379:6379"]
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-1:
+    image: redis:7-alpine
+    container_name: typeahead-redis-1
+    ports: ["6380:6379"]
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-2:
+    image: redis:7-alpine
+    container_name: typeahead-redis-2
+    ports: ["6381:6379"]
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
